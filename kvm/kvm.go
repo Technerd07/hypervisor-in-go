@@ -3,7 +3,6 @@ package kvm
 import (
 	"fmt"
 	"unsafe"
-
 	"golang.org/x/sys/unix"
 )
 
