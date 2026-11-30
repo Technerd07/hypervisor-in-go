@@ -7,8 +7,9 @@ import (
 )
 
 const (
-	kvmCreateVM   = 0xAE01 // _IO(KVMIO, 0x01)
-	kvmCreateVCPU = 0xAE41 // _IO(KVMIO, 0x41)
+	kvmCreateVM            = 0xAE01 // _IO(KVMIO, 0x01)
+	kvmCreateVCPU          = 0xAE41 // _IO(KVMIO, 0x41)
+	kvmCPUMmapsize         = 0xAE04
 )
 
 func OpenKVM() (int, error) {
@@ -37,4 +38,35 @@ func CreateVCPU(vmFd int, vcpuID int) (int, error) {
 		return -1, fmt.Errorf("KVM_CREATE_VCPU failed: %w", errno)
 	}
 	return int(vcpuFd), nil
+}
+
+// GetVCPUMmapSize returns the size of the vCPU run-state mapping required by KVM.
+func GetVCPUMmapSize(kvmfd int) (int, error) {
+	size, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(kvmfd), kvmCPUMmapsize, 0)
+	if errno != 0 {
+		return -1, fmt.Errorf("KVM_GET_VCPU_MMAP_SIZE failed: %w", errno)
+	}
+	return int(size), nil
+}
+
+// AllocateGuestMemory creates host memory and registers it as guest physical RAM.
+func AllocateGuestMemory(vmFd int, size int) ([]byte, error) {
+	mem, err := unix.Mmap(-1, 0, size,
+		unix.PROT_READ|unix.PROT_WRITE,
+		unix.MAP_SHARED|unix.MAP_ANON)
+	if err != nil {
+		return nil, fmt.Errorf("mmap guest RAM: %w", err)
+	}
+	return mem, nil
+}
+
+// MapVCPURunState maps KVM's shared run-state page for a vCPU.
+func MapVCPURunState(vcpuFd int, size int) ([]byte, error) {
+	mem, err := unix.Mmap(vcpuFd, 0, size,
+		unix.PROT_READ|unix.PROT_WRITE,
+		unix.MAP_SHARED)
+	if err != nil {
+		return nil, fmt.Errorf("mmap vCPU run state: %w", err)
+	}
+	return mem, nil
 }

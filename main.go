@@ -32,4 +32,17 @@ func main() {
 	defer unix.Close(vcpufd)
 	fmt.Printf("VCPUFD value: %v\n", vcpufd)
 
+	//now call the vpu memory size function and allocate function to give the memory access
+	mMapsize, err := kvm.GetVCPUMmapSize(kvmFd)
+	if err != nil {
+		log.Fatalf("GET vcpu mmap error %v", err)
+	}
+	fmt.Printf("KVM_MMAP_SIZE: %v", mMapsize)
+	//get the allocated memory size
+	kvm_runmem, err := kvm.MapVCPURunState(vcpufd, mMapsize)
+	if err != nil {
+		log.Fatalf("Unable to allocate memory %v", err)
+	}
+	defer unix.Munmap(kvm_runmem)
+
 }
