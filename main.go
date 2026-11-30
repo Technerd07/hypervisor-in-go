@@ -37,12 +37,21 @@ func main() {
 	if err != nil {
 		log.Fatalf("GET vcpu mmap error %v", err)
 	}
-	fmt.Printf("KVM_MMAP_SIZE: %v", mMapsize)
+	fmt.Printf("KVM_MMAP_SIZE: %v\n", mMapsize)
 	//get the allocated memory size
 	kvm_runmem, err := kvm.MapVCPURunState(vcpufd, mMapsize)
 	if err != nil {
-		log.Fatalf("Unable to allocate memory %v", err)
+		log.Fatalf("Unable to allocate memory %v\n", err)
 	}
 	defer unix.Munmap(kvm_runmem)
+	guestram, err := kvm.AllocateGuestMemory(vmfd, 4096)
+	defer unix.Munmap(guestram)
 
+	if err != nil {
+		log.Fatalf("Allocate guest ram error %v\n", err)
+	}
+	if err := kvm.RegisterGuestMemory(vmfd, 0, guestram, 0); err != nil {
+		log.Fatalf("Register guest RAM error: %v\n", err)
+	}
+	fmt.Printf("Registered %d of bytes of guest ram at guest physical address ", len(guestram))
 }
