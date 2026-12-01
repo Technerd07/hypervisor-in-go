@@ -45,13 +45,17 @@ func main() {
 	}
 	defer unix.Munmap(kvm_runmem)
 	guestram, err := kvm.AllocateGuestMemory(vmfd, 4096)
-	defer unix.Munmap(guestram)
-
 	if err != nil {
 		log.Fatalf("Allocate guest ram error %v\n", err)
 	}
-	if err := kvm.RegisterGuestMemory(vmfd, 0, guestram, 0); err != nil {
+	defer unix.Munmap(guestram)
+	if err := kvm.RegisterGuestMemory(vmfd, 0xFFFFF000, guestram, 0); err != nil {
 		log.Fatalf("Register guest RAM error: %v\n", err)
 	}
-	fmt.Printf("Registered %d of bytes of guest ram at guest physical address ", len(guestram))
+	fmt.Printf("Registered %d bytes of guest RAM at guest physical address 0xFFFFF000\n", len(guestram))
+	exitReason, err := kvm.RunSingleHLT(vcpufd, guestram, kvm_runmem)
+	if err != nil {
+		log.Fatalf("Run single HLT error: %v", err)
+	}
+	fmt.Printf("\nvm exited with reason : %d (5= hlt)\n", exitReason)
 }
